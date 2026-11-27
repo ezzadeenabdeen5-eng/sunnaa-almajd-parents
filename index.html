@@ -130,6 +130,7 @@ video { width: 100%; border-radius: 12px; background: #000; outline: none; margi
   firebase.initializeApp(firebaseConfig);
   const db = firebase.firestore();
 
+  // المطابقة المعتمدة: الفهرس (0 إلى 15) : رمز PIN (1001 إلى 1016)
   const pinMap = {
     "1001": 0,  // عزالدين حداد
     "1002": 1,  // آدم راضي
@@ -160,23 +161,25 @@ video { width: 100%; border-radius: 12px; background: #000; outline: none; margi
 
   function renderStudentView(data, studentIdx) {
     var name = (data.names && data.names[studentIdx]) || 'طالب';
-    var pts = (data.pts && data.pts[studentIdx]) || 0;
+    var pts = Number((data.pts && data.pts[studentIdx]) || 0);
     var ths = data.th || [0, 6, 14, 24, 35, 47, 60];
     var titles = data.titles || ['المنطلق', 'المجتهد', 'المواظب', 'المجدّ', 'السبّاق', 'المقبل', 'الهمّام'];
+    var maxIdx = Math.min(ths.length, titles.length) - 1;
 
     document.getElementById('pName').textContent = name;
     document.getElementById('pPts').textContent = pts + ' نقطة';
 
-    var currentLvlIdx = getLvlIndex(pts, ths);
+    var currentLvlIdx = Math.min(getLvlIndex(pts, ths), maxIdx);
     document.getElementById('pLevel').textContent = titles[currentLvlIdx];
 
-    var nextPts = currentLvlIdx < 6 ? ths[currentLvlIdx + 1] : pts;
+    var nextPts = currentLvlIdx < maxIdx ? ths[currentLvlIdx + 1] : pts;
     var prevPts = ths[currentLvlIdx];
-    var pct = currentLvlIdx < 6 ? Math.round(((pts - prevPts) / (nextPts - prevPts)) * 100) : 100;
+    var span = nextPts - prevPts;
+    var pct = currentLvlIdx < maxIdx && span > 0 ? Math.round(((pts - prevPts) / span) * 100) : 100;
     document.getElementById('pBar').style.width = Math.min(100, Math.max(0, pct)) + '%';
 
-    if (currentLvlIdx < 6) {
-      document.getElementById('pNext').textContent = 'باقي ' + (nextPts - pts) + ' نقطة للارتقاء إلى «' + titles[currentLvlIdx + 1] + '»';
+    if (currentLvlIdx < maxIdx) {
+      document.getElementById('pNext').textContent = 'باقي ' + Math.max(0, nextPts - pts) + ' نقطة للارتقاء إلى «' + titles[currentLvlIdx + 1] + '»';
     } else {
       document.getElementById('pNext').textContent = 'وصل القمة بنجاح! مبارك.';
     }
@@ -184,7 +187,8 @@ video { width: 100%; border-radius: 12px; background: #000; outline: none; margi
     var journeyBox = document.getElementById('journeyList');
     journeyBox.textContent = '';
 
-    titles.forEach((title, idx) => {
+    for (var idx = 0; idx <= maxIdx; idx++) {
+      var title = titles[idx];
       var reqPts = ths[idx];
       var item = document.createElement('div');
       item.className = 'tier-item';
@@ -208,7 +212,7 @@ video { width: 100%; border-radius: 12px; background: #000; outline: none; margi
         <span class="tier-status">${statusText}</span>
       `;
       journeyBox.appendChild(item);
-    });
+    }
 
     var logBox = document.getElementById('activityLog');
     logBox.textContent = '';
@@ -219,7 +223,9 @@ video { width: 100%; border-radius: 12px; background: #000; outline: none; margi
       studentLogs.slice(-5).reverse().forEach(l => {
         var div = document.createElement('div');
         div.style.cssText = 'background:var(--bg); padding:8px 12px; border-radius:8px; display:flex; justify-content:space-between;';
-        div.innerHTML = '<span>' + l.c + '</span><b>+' + l.p + ' نقطة</b>';
+        var pVal = Number(l.p || 0);
+        var sign = pVal >= 0 ? '+' : '';
+        div.innerHTML = '<span>' + l.c + '</span><b>' + sign + pVal + ' نقطة</b>';
         logBox.appendChild(div);
       });
     } else {
