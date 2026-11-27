@@ -48,17 +48,63 @@ input[type="password"] { background: var(--bg); border: 1.5px solid var(--line);
 .next-txt { font-size: 14px; color: var(--muted); margin: 0; }
 .section-title { font-family: var(--font-display); font-size: 22px; margin: 0 0 12px; border-bottom: 2px solid var(--line); padding-bottom: 6px; }
 
-/* تصميم رحلة المراتب والدرجات */
-.journey-list { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
-.tier-item { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--bg); transition: all 0.2s ease; }
-.tier-item.passed { background: #EAF3E7; border-color: #9FC59A; }
-.tier-item.current { background: var(--gold-soft); border-color: var(--gold); box-shadow: 0 0 0 2px var(--focus); transform: scale(1.02); }
-.tier-info { display: flex; flex-direction: column; gap: 2px; }
-.tier-title { font-weight: 700; font-size: 16px; font-family: var(--font-display); }
-.tier-pts { font-size: 13px; color: var(--muted); }
-.tier-status { font-weight: 700; font-size: 13px; padding: 4px 10px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); }
-.tier-item.passed .tier-status { background: #C5E1A5; color: #1B5E20; border-color: #81C784; }
-.tier-item.current .tier-status { background: var(--gold); color: var(--gold-ink); border-color: #C68A00; }
+/* تصميم مستقل بهوية صنّاع المجد لإظهار مواقع الطلاب بالأسماء فقط */
+.standings-stack { display: flex; flex-direction: column; gap: 10px; }
+.stage-box {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+.stage-box.is-current-stage {
+  background: #F7FBF9;
+  border-color: var(--focus);
+  border-width: 1.5px;
+}
+.stage-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.stage-name {
+  font-family: var(--font-display);
+  font-size: 19px;
+  color: var(--ink);
+}
+.stage-goal {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 2px 10px;
+}
+.stage-empty {
+  font-size: 13px;
+  color: var(--muted);
+}
+.peer-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.peer-name {
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 4px 11px;
+  font-size: 14px;
+  font-weight: 700;
+}
+.peer-name.mine {
+  background: var(--gold-soft);
+  color: var(--gold-ink);
+  border: 1.5px solid var(--gold);
+}
 
 video { width: 100%; border-radius: 12px; background: #000; outline: none; margin-top: 8px; }
 .err-msg { color: #D93838; font-weight: 700; font-size: 14px; text-align: center; margin-top: 8px; }
@@ -90,11 +136,11 @@ video { width: 100%; border-radius: 12px; background: #000; outline: none; margi
     <p class="next-txt" id="pNext">جاري حساب التقدم...</p>
   </div>
 
-  <!-- قسم رحلة المراتب والدرجات -->
+  <!-- مواقع الطلاب في الدرجات (أسماء فقط - هوية صنّاع المجد) -->
   <div class="card">
-    <h3 class="section-title">رحلة المراتب والدرجات</h3>
-    <p style="font-size: 14px; color: var(--muted); margin: 0 0 12px;">تعرّف على الدرجات التي اجتازها البطل ومرتبته الحالية:</p>
-    <div class="journey-list" id="journeyList"></div>
+    <h3 class="section-title">مواقع الطلاب في الدرجات</h3>
+    <p style="font-size: 14px; color: var(--muted); margin: 0 0 12px;">توزيع الأبطال على الدرجات لتحفيز التنافس، واسم ابنك مميز بلون ذهبي:</p>
+    <div class="standings-stack" id="standingsStack"></div>
   </div>
 
   <div class="card">
@@ -160,8 +206,10 @@ video { width: 100%; border-radius: 12px; background: #000; outline: none; margi
   }
 
   function renderStudentView(data, studentIdx) {
-    var name = (data.names && data.names[studentIdx]) || 'طالب';
-    var pts = Number((data.pts && data.pts[studentIdx]) || 0);
+    var names = data.names || [];
+    var ptsArr = data.pts || [];
+    var name = names[studentIdx] || 'طالب';
+    var pts = Number(ptsArr[studentIdx] || 0);
     var ths = data.th || [0, 6, 14, 24, 35, 47, 60];
     var titles = data.titles || ['المنطلق', 'المجتهد', 'المواظب', 'المجدّ', 'السبّاق', 'المقبل', 'الهمّام'];
     var maxIdx = Math.min(ths.length, titles.length) - 1;
@@ -184,36 +232,52 @@ video { width: 100%; border-radius: 12px; background: #000; outline: none; margi
       document.getElementById('pNext').textContent = 'وصل القمة بنجاح! مبارك.';
     }
 
-    var journeyBox = document.getElementById('journeyList');
-    journeyBox.textContent = '';
-
-    for (var idx = 0; idx <= maxIdx; idx++) {
-      var title = titles[idx];
-      var reqPts = ths[idx];
-      var item = document.createElement('div');
-      item.className = 'tier-item';
-
-      var statusText = '';
-      if (idx < currentLvlIdx) {
-        item.classList.add('passed');
-        statusText = 'تم اجتيازها ✓';
-      } else if (idx === currentLvlIdx) {
-        item.classList.add('current');
-        statusText = 'المرتبة الحالية ✦';
-      } else {
-        statusText = 'قريباً';
-      }
-
-      item.innerHTML = `
-        <div class="tier-info">
-          <span class="tier-title">الدرجة ${idx}: ${title}</span>
-          <span class="tier-pts">تتطلب ${reqPts} نقطة</span>
-        </div>
-        <span class="tier-status">${statusText}</span>
-      `;
-      journeyBox.appendChild(item);
+    // تجميع أسماء الطلاب حسب درجتهم الحالية فقط
+    var buckets = Array.from({ length: maxIdx + 1 }, () => []);
+    for (var i = 0; i < names.length; i++) {
+      if (!names[i]) continue;
+      var sPts = Number(ptsArr[i] || 0);
+      var sLvl = Math.min(getLvlIndex(sPts, ths), maxIdx);
+      buckets[sLvl].push({ name: names[i], isMine: i === studentIdx });
     }
 
+    var stack = document.getElementById('standingsStack');
+    stack.textContent = '';
+
+    for (var lvl = maxIdx; lvl >= 0; lvl--) {
+      var box = document.createElement('div');
+      box.className = 'stage-box' + (lvl === currentLvlIdx ? ' is-current-stage' : '');
+
+      var top = document.createElement('div');
+      top.className = 'stage-top';
+      var goalText = lvl === 0 ? 'من أول نقطة' : (ths[lvl] + ' نقطة');
+      top.innerHTML =
+        '<span class="stage-name">الدرجة ' + lvl + ' · ' + titles[lvl] + '</span>' +
+        '<span class="stage-goal">' + goalText + '</span>';
+      box.appendChild(top);
+
+      var list = buckets[lvl];
+      if (!list.length) {
+        var emptyMsg = document.createElement('div');
+        emptyMsg.className = 'stage-empty';
+        emptyMsg.textContent = 'لا يوجد طلاب في هذه الدرجة حالياً';
+        box.appendChild(emptyMsg);
+      } else {
+        var wrap = document.createElement('div');
+        wrap.className = 'peer-list';
+        list.forEach(item => {
+          var tag = document.createElement('span');
+          tag.className = 'peer-name' + (item.isMine ? ' mine' : '');
+          tag.textContent = item.name;
+          wrap.appendChild(tag);
+        });
+        box.appendChild(wrap);
+      }
+
+      stack.appendChild(box);
+    }
+
+    // سجل الإنجازات الخاص بالطالب
     var logBox = document.getElementById('activityLog');
     logBox.textContent = '';
     var studentId = data.ids ? data.ids[studentIdx] : ('id_' + studentIdx);
